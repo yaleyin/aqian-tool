@@ -1,23 +1,23 @@
-# 贡献指南
+# Contributing
 
-感谢你愿意改进 A钱小工具。
+Thanks for improving Aqian.
 
-## 开发环境
+## Requirements
 
 - Windows 10/11 x64
-- Node.js 22+
-- Rust stable MSVC 工具链
-- Visual Studio Build Tools 的“使用 C++ 的桌面开发”工作负载
+- Node.js 24 (22.23.4+ also works)
+- Rust stable with the MSVC toolchain
+- Visual Studio Build Tools with the "Desktop development with C++" workload
 - WebView2 Runtime
 
-## 本地开发
+## Local development
 
 ```powershell
 npm install
 npm run tauri dev
 ```
 
-## 测试
+## Tests
 
 ```powershell
 npm test
@@ -25,24 +25,25 @@ npm run typecheck
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-## 修改约定
+## Conventions
 
-- 金额统一按整数分处理，不使用浮点数存储。
-- 均摊尾差按人员添加顺序分配。
-- 修改业务行为时，同时补充或更新测试。
-- 新增用户可见文案使用中文。
-- 不要提交个人项目数据、安装包、`node_modules`、`src-tauri/target` 或 `release/`。
+- Store money as integer cents, never floating point.
+- Hand out the rounding remainder in the order people were added.
+- Add or update tests whenever behavior changes.
+- User-visible text goes through the i18n dictionaries in `src/renderer/src/i18n/locales/`. Add every new key to both `zh-CN.ts` and `en-US.ts`; TypeScript enforces that the key sets match.
+- Domain and backend errors carry codes, not translated text.
+- Do not commit personal trip data, installers, `node_modules`, `src-tauri/target`, or `release/`.
 
-## 提交 Pull Request
+## Pull requests
 
-1. 从 `main` 创建功能分支。
-2. 保持改动聚焦，说明用户可感知的变化。
-3. 确认测试通过。
-4. 在 PR 描述中写明测试方式和截图（涉及界面时）。
+1. Branch from `main`.
+2. Keep the change focused and describe what users will notice.
+3. Make sure tests pass.
+4. Include how you tested it, and screenshots for UI changes.
 
-## 发布流程
+## Release process
 
-1. 更新 `package.json`、`src-tauri/Cargo.toml` 和 `src-tauri/tauri.conf.json` 的版本号。
-2. 更新 `CHANGELOG.md`。
-3. 提交并打 `vX.Y.Z` 标签。
-4. GitHub Actions 会构建 NSIS 安装包并上传到 Release。
+1. Bump the version in `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json`.
+2. Update `CHANGELOG.md`.
+3. Commit and push a `vX.Y.Z` tag.
+4. GitHub Actions builds the NSIS installer and uploads it to the Release.

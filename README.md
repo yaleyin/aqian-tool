@@ -1,86 +1,83 @@
-# A钱小工具
+# Aqian
 
-一个完全离线的 Windows 桌面工具，用来记录多人出行中的活动和花销，并自动计算每个人应付多少。
+[中文说明](README.zh-CN.md) · English
 
-![首页](docs/screenshots/home.png)
+A fully offline Windows desktop app for recording trip expenses and splitting them among people. No account, no network, no telemetry.
 
-## 功能
+![Home screen](docs/screenshots/home.png)
 
-- 新建消费项目，记录人员和活动。
-- 活动支持“均摊”和“独立输入”两种分摊方式。
-- 总览表格显示每个人在每个活动中的金额，以及每人应付合计。
-- 金额输入内置计算器，支持加、减、乘、除、括号和键盘输入。
-- 历史项目可重新打开继续编辑。
-- 所有修改自动保存，无需手动点保存。
-- 项目文件保存在本机，不登录、不联网、不含遥测。
+## Features
 
-![项目总览](docs/screenshots/project.png)
+- Create trips and track people and activities.
+- Two split modes: split evenly, or enter each person's amount.
+- Overview table shows every person's share per activity and their total due.
+- Built-in calculator for amount fields: `+ − × ÷`, parentheses, decimals, keyboard input.
+- Reopen saved trips and keep editing.
+- Changes save automatically — no save button.
+- Chinese and English interface, switchable at any time.
+- Project files stay on your computer.
 
-## 下载与安装
+![Trip overview](docs/screenshots/project.png)
 
-从本仓库的 **Releases** 页面下载最新的 Windows 安装包：
+## Download and install
 
-```text
-Aqian-Tool-Setup-1.0.0.exe
-```
-
-本地构建时会另外生成一个便于识别的副本：
+Download the latest installer from the **Releases** page:
 
 ```text
-release\A钱小工具-Setup-1.0.0.exe
+Aqian-Setup-1.1.0.exe
 ```
 
-- 支持 Windows 10/11 x64。
-- 按当前用户安装，不需要管理员权限。
-- 使用系统 WebView2；Windows 10/11 通常已自带。
-- 当前安装包未购买代码签名证书，Windows 可能显示“未知发布者”或 SmartScreen 提示。请从本仓库的 Releases 下载，并核对 SHA256。
+- Windows 10/11 x64.
+- Installs for the current user; no administrator rights required.
+- Uses the system WebView2 runtime, which ships with Windows 10/11.
+- The installer is **not code-signed**, so Windows may show an "Unknown publisher" or SmartScreen warning. Download only from this repository's Releases page and verify the SHA256 checksum attached to the release.
 
-## 使用
+## Usage
 
-1. 新建消费项目并输入项目名称。
-2. 添加参与人员。
-3. 添加活动，选择参与人员，输入金额。
-4. 选择均摊或独立输入。
-5. 在项目总览中查看每人应付合计。
+1. Create a trip and give it a name.
+2. Add the people on the trip.
+3. Add an activity, select participants, enter the amount.
+4. Choose split evenly or enter amounts individually.
+5. Check each person's total in the trip overview.
 
-### 计算器
+### Calculator
 
-活动总额和独立输入的每个人金额框右侧都有计算器按钮。支持：
+The calculator button next to every amount field supports:
 
 - `+ − × ÷`
-- 括号
-- 小数
-- 退格、清空
-- 键盘输入
-- Enter 计算、Esc 关闭
+- Parentheses
+- Decimals
+- Backspace and clear
+- Keyboard input
+- Enter to calculate, Esc to close
 
-![计算器](docs/screenshots/calculator.png)
+![Calculator](docs/screenshots/calculator.png)
 
-### 历史项目
+### Saved trips
 
-![历史项目](docs/screenshots/history.png)
+![Saved trips](docs/screenshots/history.png)
 
-## 数据位置
+## Language
 
-默认位置：
+Aqian starts in Chinese on Chinese systems and in English everywhere else. Use the language button in the top-right corner to switch; the choice is remembered.
+
+## Data location
 
 ```text
-文档\A钱小工具\projects\
+Documents\A钱小工具\projects\
 ```
 
-每个项目是一个 JSON 文件。复制整个 `文档\A钱小工具` 文件夹即可迁移数据。
+Each trip is one JSON file. Copy the whole `Documents\A钱小工具` folder to move your data.
 
-卸载软件不会删除这个文件夹。
+The folder name stays in Chinese on purpose: it keeps data compatible with earlier versions of the app. Uninstalling does not delete this folder.
 
-> Tauri 1.0 版本与旧 Electron 版使用同一个数据目录，因此升级后原有项目会直接出现在历史中。
+## Development
 
-## 开发
+Requirements:
 
-环境要求：
-
-- Node.js 22+
-- Rust stable MSVC 工具链
-- Visual Studio Build Tools 的“使用 C++ 的桌面开发”工作负载
+- Node.js 24 (22.23.4+ also works)
+- Rust stable with the MSVC toolchain
+- Visual Studio Build Tools with the "Desktop development with C++" workload
 - WebView2 Runtime
 
 ```powershell
@@ -88,9 +85,9 @@ npm install
 npm run tauri dev
 ```
 
-如果 PowerShell 找不到 MSVC 链接器，请先进入 Visual Studio 的 x64 开发者命令提示符，或加载 `vcvars64.bat`。
+If PowerShell cannot find the MSVC linker, open the Visual Studio x64 Developer Command Prompt or load `vcvars64.bat` first.
 
-## 测试
+## Tests
 
 ```powershell
 npm test
@@ -98,39 +95,33 @@ npm run typecheck
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-## 构建安装包
+## Build the installer
 
 ```powershell
 npm run tauri build
 ```
 
-产物：
+The NSIS installer is written to `src-tauri/target/release/bundle/nsis/`. It is about 1.5 MiB, and the main executable about 4.3 MB, because the app uses the system WebView2 instead of bundling Chromium.
 
-```text
-release\A钱小工具-Setup-1.0.0.exe
-```
+## Release
 
-安装包约 1.5 MiB，主程序约 4.3 MB；不包含 Chromium，使用系统 WebView2。
+Pushing a `vX.Y.Z` tag makes GitHub Actions:
 
-## 发布
+- build the NSIS installer on Windows
+- create a GitHub Release
+- upload the installer as `Aqian-Setup-X.Y.Z.exe`
+- attach a SHA256 checksum file
 
-推送 `vX.Y.Z` 标签后，GitHub Actions 会：
+See `CONTRIBUTING.md` for details.
 
-- 在 Windows 上构建 NSIS 安装包
-- 创建 GitHub Release
-- 上传安装包
-- 生成 SHA256 校验文件
+## Privacy
 
-详细步骤见 `CONTRIBUTING.md`。
+- No account, no network calls, no telemetry.
+- Trip data stays on this computer.
+- The app never uploads trip contents.
 
-## 隐私
+See `SECURITY.md` for more.
 
-- 不登录、不联网、无遥测。
-- 项目数据只保存在本机。
-- 应用不会上传项目内容。
-
-更多见 `SECURITY.md`。
-
-## 许可证
+## License
 
 [MIT](LICENSE) © 2026 ylyin
