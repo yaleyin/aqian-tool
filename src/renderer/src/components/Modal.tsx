@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
+import { useI18n } from '../i18n';
 import Button from './Button';
 
 export interface ModalProps {
@@ -21,6 +22,7 @@ export default function Modal({
   variant = 'center',
 }: ModalProps) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const { t } = useI18n();
 
   return (
     <Dialog.Root
@@ -46,7 +48,7 @@ export default function Modal({
           <div className="dialog-header">
             <Dialog.Title className="dialog-title">{title}</Dialog.Title>
             <Dialog.Close asChild>
-              <Button variant="ghost" className="icon-button" aria-label="关闭">
+              <Button variant="ghost" className="icon-button" aria-label={t('common.close')}>
                 <X size={18} aria-hidden="true" />
               </Button>
             </Dialog.Close>

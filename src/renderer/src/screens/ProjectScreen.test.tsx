@@ -310,7 +310,7 @@ describe('ProjectScreen', () => {
     });
     render(<ProjectScreen projectId={project.id} onBack={vi.fn()} />);
     expect(await screen.findByText('无法打开项目')).toBeInTheDocument();
-    expect(screen.getByText('项目不存在')).toBeInTheDocument();
+    expect(screen.getByText(/项目不存在/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '返回历史' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '打开数据文件夹' })).toBeInTheDocument();
   });

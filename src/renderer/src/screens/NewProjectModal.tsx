@@ -1,5 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AppError, toAppError } from '@shared/errors';
+import { errorText, useI18n } from '../i18n';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 
@@ -10,8 +12,9 @@ export interface NewProjectModalProps {
 }
 
 export default function NewProjectModal({ open, onClose, onCreate }: NewProjectModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AppError | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -26,7 +29,7 @@ export default function NewProjectModal({ open, onClose, onCreate }: NewProjectM
     event.preventDefault();
     const value = name.trim();
     if (!value) {
-      setError('请输入项目名称');
+      setError(new AppError('newProject.nameRequired'));
       return;
     }
 
@@ -36,7 +39,7 @@ export default function NewProjectModal({ open, onClose, onCreate }: NewProjectM
       await onCreate(value);
       onClose();
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : '创建项目失败');
+      setError(toAppError(createError, 'newProject.failed'));
     } finally {
       setSubmitting(false);
     }
@@ -46,28 +49,28 @@ export default function NewProjectModal({ open, onClose, onCreate }: NewProjectM
     <Modal
       open={open}
       onClose={onClose}
-      title="新建消费项目"
+      title={t('newProject.title')}
       footer={
         <>
           <Dialog.Close asChild>
-            <Button variant="secondary">取消</Button>
+            <Button variant="secondary">{t('common.cancel')}</Button>
           </Dialog.Close>
           <Button type="submit" form="new-project-form" variant="primary" disabled={submitting}>
-            {submitting ? '创建中…' : '创建项目'}
+            {submitting ? t('newProject.submitting') : t('newProject.submit')}
           </Button>
         </>
       }
     >
       <form id="new-project-form" className="form-stack" onSubmit={handleSubmit}>
         <div className="form-field">
-          <label htmlFor="project-name">项目名称</label>
+          <label htmlFor="project-name">{t('newProject.nameLabel')}</label>
           <input
             id="project-name"
             className="text-input"
             value={name}
             autoFocus
             maxLength={40}
-            placeholder="例如：云南七日游"
+            placeholder={t('newProject.namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value);
               if (error) setError(null);
@@ -75,10 +78,10 @@ export default function NewProjectModal({ open, onClose, onCreate }: NewProjectM
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'project-name-error' : undefined}
           />
-          <p className="field-hint">最多 40 个字符，名称不能与已有项目重复。</p>
+          <p className="field-hint">{t('newProject.hint')}</p>
           {error ? (
             <p id="project-name-error" className="inline-error" role="alert">
-              {error}
+              {errorText(error, t)}
             </p>
           ) : null}
         </div>

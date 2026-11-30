@@ -1,16 +1,11 @@
+import { DomainError } from './errors';
 import { MAX_AMOUNT_CENTS, splitEqual } from './money';
 import { nameKey, normalizeName } from './names';
 import { parseProject } from './schema';
 import type { Activity, Person, Project, Share } from './types';
 
 export { nameKey, normalizeName };
-
-export class DomainError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'DomainError';
-  }
-}
+export { DomainError } from './errors';
 
 export type ActivityInput =
   | { name: string; mode: 'equal'; totalCents: number; participantIds: string[] }
@@ -20,26 +15,26 @@ function now(): string {
   return new Date().toISOString();
 }
 
-function requireName(raw: string, maxLength: number, label: string): string {
+function requireName(raw: string, maxLength: number, fieldKey: string): string {
   const value = normalizeName(raw);
   if (!value) {
-    throw new DomainError(`${label}不能为空`);
+    throw new DomainError('errors.required', { fieldKey });
   }
   if (value.length > maxLength) {
-    throw new DomainError(`${label}不能超过 ${maxLength} 个字符`);
+    throw new DomainError('errors.tooLong', { fieldKey, max: maxLength });
   }
   return value;
 }
 
-function requireAmount(amountCents: number, label: string): number {
+function requireAmount(amountCents: number, fieldKey: string): number {
   if (!Number.isInteger(amountCents)) {
-    throw new DomainError(`${label}必须是整数分`);
+    throw new DomainError('errors.amountInteger', { fieldKey });
   }
   if (amountCents < 0) {
-    throw new DomainError(`${label}不能为负数`);
+    throw new DomainError('errors.amountNegative', { fieldKey });
   }
   if (amountCents > MAX_AMOUNT_CENTS) {
-    throw new DomainError(`${label}过大`);
+    throw new DomainError('errors.amountTooLarge', { fieldKey });
   }
   return amountCents;
 }
@@ -50,17 +45,17 @@ function requireProject(project: Project): Project {
 
 function validateParticipants(project: Project, participantIds: string[]): string[] {
   if (participantIds.length === 0) {
-    throw new DomainError('至少选择一名参与人员');
+    throw new DomainError('errors.participantRequired');
   }
 
   const known = new Set(project.people.map((person) => person.id));
   const seen = new Set<string>();
   for (const personId of participantIds) {
     if (!known.has(personId)) {
-      throw new DomainError('参与人员不存在');
+      throw new DomainError('errors.participantNotFound');
     }
     if (seen.has(personId)) {
-      throw new DomainError('参与人员不能重复');
+      throw new DomainError('errors.participantDuplicate');
     }
     seen.add(personId);
   }
@@ -71,7 +66,7 @@ function validateParticipants(project: Project, participantIds: string[]): strin
 
 function validateShares(project: Project, shares: Share[]): Share[] {
   if (shares.length === 0) {
-    throw new DomainError('至少填写一笔金额');
+    throw new DomainError('errors.shareRequired');
   }
 
   const known = new Set(project.people.map((person) => person.id));
@@ -80,19 +75,19 @@ function validateShares(project: Project, shares: Share[]): Share[] {
 
   const normalized = shares.map((share) => {
     if (!known.has(share.personId)) {
-      throw new DomainError('参与人员不存在');
+      throw new DomainError('errors.participantNotFound');
     }
     if (seen.has(share.personId)) {
-      throw new DomainError('同一人员不能重复填写金额');
+      throw new DomainError('errors.shareDuplicate');
     }
     seen.add(share.personId);
-    const amountCents = requireAmount(share.amountCents, '金额');
+    const amountCents = requireAmount(share.amountCents, 'fields.amount');
     if (amountCents > 0) hasPositive = true;
     return { personId: share.personId, amountCents };
   });
 
   if (!hasPositive) {
-    throw new DomainError('至少填写一笔大于 0 的金额');
+    throw new DomainError('errors.sharePositive');
   }
 
   const order = new Map(project.people.map((person, index) => [person.id, index]));
@@ -106,15 +101,15 @@ function buildActivity(
   input: ActivityInput,
   existing?: Activity,
 ): Activity {
-  const name = requireName(input.name, 40, '活动名称');
+  const name = requireName(input.name, 40, 'fields.activityName');
   const id = existing?.id ?? crypto.randomUUID();
   const createdAt = existing?.createdAt ?? now();
 
   if (input.mode === 'equal') {
     if (input.totalCents <= 0) {
-      throw new DomainError('均摊总额必须大于 0');
+      throw new DomainError('errors.totalPositive');
     }
-    const totalCents = requireAmount(input.totalCents, '活动总额');
+    const totalCents = requireAmount(input.totalCents, 'fields.activityTotal');
     const participantIds = validateParticipants(project, input.participantIds);
     return {
       id,
@@ -137,7 +132,7 @@ function buildActivity(
 }
 
 export function createProject(name: string): Project {
-  const projectName = requireName(name, 40, '项目名称');
+  const projectName = requireName(name, 40, 'fields.projectName');
   const timestamp = now();
   return requireProject({
     schemaVersion: 1,
@@ -153,16 +148,16 @@ export function createProject(name: string): Project {
 export function renameProject(project: Project, name: string): Project {
   return requireProject({
     ...project,
-    name: requireName(name, 40, '项目名称'),
+    name: requireName(name, 40, 'fields.projectName'),
     updatedAt: now(),
   });
 }
 
 export function addPerson(project: Project, name: string): Project {
-  const personName = requireName(name, 20, '人员名称');
+  const personName = requireName(name, 20, 'fields.personName');
   const key = nameKey(personName);
   if (project.people.some((person) => nameKey(person.name) === key)) {
-    throw new DomainError('人员名称已存在');
+    throw new DomainError('errors.nameExists', { fieldKey: 'fields.personName' });
   }
 
   const person: Person = {
@@ -179,17 +174,17 @@ export function addPerson(project: Project, name: string): Project {
 }
 
 export function renamePerson(project: Project, personId: string, name: string): Project {
-  const personName = requireName(name, 20, '人员名称');
+  const personName = requireName(name, 20, 'fields.personName');
   const key = nameKey(personName);
   if (!project.people.some((person) => person.id === personId)) {
-    throw new DomainError('人员不存在');
+    throw new DomainError('errors.personNotFound');
   }
   if (
     project.people.some(
       (person) => person.id !== personId && nameKey(person.name) === key,
     )
   ) {
-    throw new DomainError('人员名称已存在');
+    throw new DomainError('errors.nameExists', { fieldKey: 'fields.personName' });
   }
 
   return requireProject({
@@ -203,7 +198,7 @@ export function renamePerson(project: Project, personId: string, name: string): 
 
 export function deletePerson(project: Project, personId: string): Project {
   if (!project.people.some((person) => person.id === personId)) {
-    throw new DomainError('人员不存在');
+    throw new DomainError('errors.personNotFound');
   }
 
   const people = project.people.filter((person) => person.id !== personId);
@@ -258,7 +253,7 @@ export function updateActivity(
 ): Project {
   const existing = project.activities.find((activity) => activity.id === activityId);
   if (!existing) {
-    throw new DomainError('活动不存在');
+    throw new DomainError('errors.activityNotFound');
   }
 
   const activity = buildActivity(project, input, existing);
@@ -273,7 +268,7 @@ export function updateActivity(
 
 export function deleteActivity(project: Project, activityId: string): Project {
   if (!project.activities.some((activity) => activity.id === activityId)) {
-    throw new DomainError('活动不存在');
+    throw new DomainError('errors.activityNotFound');
   }
 
   return requireProject({

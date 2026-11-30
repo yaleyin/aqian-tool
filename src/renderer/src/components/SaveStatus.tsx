@@ -1,23 +1,21 @@
 import { AlertCircle, Check, LoaderCircle, RotateCcw } from 'lucide-react';
+import { errorText, useI18n } from '../i18n';
+import type { AppError } from '@shared/errors';
 import Button from './Button';
 
 export interface SaveStatusProps {
   state: 'idle' | 'saving' | 'saved' | 'error';
   savedAt: string | null;
-  error: string | null;
+  error: AppError | null;
   onRetry: () => void;
   onRestore?: () => void;
 }
 
-const timeFormatter = new Intl.DateTimeFormat('zh-CN', {
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
-function formatSavedAt(value: string | null): string {
+function formatSavedAt(value: string | null, locale: string): string {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : timeFormatter.format(date);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(date);
 }
 
 export default function SaveStatus({
@@ -27,6 +25,8 @@ export default function SaveStatus({
   onRetry,
   onRestore,
 }: SaveStatusProps) {
+  const { locale, t } = useI18n();
+
   if (state === 'idle') {
     return <span className="save-status" aria-live="polite" />;
   }
@@ -35,7 +35,7 @@ export default function SaveStatus({
     return (
       <span className="save-status save-status--saving" role="status" aria-live="polite">
         <LoaderCircle className="spin" size={16} aria-hidden="true" />
-        保存中…
+        {t('save.saving')}
       </span>
     );
   }
@@ -44,25 +44,27 @@ export default function SaveStatus({
     return (
       <span className="save-status save-status--error" role="status" aria-live="polite">
         <AlertCircle size={16} aria-hidden="true" />
-        <span>保存失败{error ? `：${error}` : ''}</span>
+        <span>
+          {error ? t('save.failedWithDetail', { detail: errorText(error, t) }) : t('save.failed')}
+        </span>
         <Button variant="ghost" size="sm" onClick={onRetry}>
           <RotateCcw size={14} aria-hidden="true" />
-          重试
+          {t('save.retry')}
         </Button>
         {onRestore ? (
           <Button variant="secondary" size="sm" onClick={onRestore}>
-            恢复上次保存
+            {t('save.restore')}
           </Button>
         ) : null}
       </span>
     );
   }
 
-  const time = formatSavedAt(savedAt);
+  const time = formatSavedAt(savedAt, locale);
   return (
     <span className="save-status save-status--saved" role="status" aria-live="polite">
       <Check size={16} aria-hidden="true" />
-      已保存{time ? ` ${time}` : ''}
+      {time ? t('save.savedAt', { time }) : t('save.saved')}
     </span>
   );
 }

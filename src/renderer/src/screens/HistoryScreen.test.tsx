@@ -13,7 +13,7 @@ const unreadable = makeSummary({
   activityCount: 0,
   totalCents: 0,
   status: 'unreadable',
-  error: '项目文件无法读取',
+  error: { code: 'errors.projectUnreadable' },
 });
 
 beforeEach(() => {

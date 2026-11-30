@@ -1,3 +1,5 @@
+import type { AppErrorShape } from './errors';
+
 export type SplitMode = 'equal' | 'custom';
 
 export interface Person {
@@ -48,7 +50,7 @@ export interface ProjectSummary {
   activityCount: number;
   totalCents: number;
   status: 'ok' | 'unreadable';
-  error?: string;
+  error?: AppErrorShape;
 }
 
 export interface LoadProjectResult {

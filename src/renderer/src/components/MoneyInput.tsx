@@ -1,5 +1,6 @@
 import { Calculator } from 'lucide-react';
 import { useRef, type KeyboardEventHandler } from 'react';
+import { useI18n } from '../i18n';
 import CalculatorPanel from './CalculatorPanel';
 
 export interface MoneyInputProps {
@@ -23,6 +24,7 @@ export default function MoneyInput({
   autoFocus,
   onKeyDown,
 }: MoneyInputProps) {
+  const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelId = `calculator-${id}`;
@@ -63,7 +65,7 @@ export default function MoneyInput({
           ref={triggerRef}
           type="button"
           className="calculator-trigger"
-          aria-label={`打开计算器：${label}`}
+          aria-label={t('calculator.openAria', { label })}
           aria-expanded={calculatorOpen}
           aria-haspopup="dialog"
           aria-controls={calculatorOpen ? panelId : undefined}

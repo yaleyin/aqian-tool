@@ -1,8 +1,10 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { AppError, toAppError } from '@shared/errors';
 import { formatYuan, parseMoneyToCents, splitEqual } from '@shared/money';
 import { normalizeName, type ActivityInput } from '@shared/projectOps';
 import type { Activity, Person, Share } from '@shared/types';
+import { errorText, useI18n } from '../i18n';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import MoneyInput from '../components/MoneyInput';
@@ -26,10 +28,6 @@ function emptyCustomInputs(people: Person[]): Record<string, string> {
   return Object.fromEntries(people.map((person) => [person.id, '']));
 }
 
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
-}
-
 export default function ActivityModal({
   open,
   people,
@@ -38,12 +36,13 @@ export default function ActivityModal({
   onSubmit,
   onDelete,
 }: ActivityModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [mode, setMode] = useState<SplitMode>('equal');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [totalInput, setTotalInput] = useState('');
   const [customInputs, setCustomInputs] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<AppError | null>(null);
   const [activeCalculator, setActiveCalculator] = useState<string | null>(null);
 
   useEffect(() => {
@@ -140,21 +139,21 @@ export default function ActivityModal({
   const buildInput = (): ActivityInput | null => {
     const activityName = normalizeName(name);
     if (!activityName) {
-      setFormError('活动名称不能为空');
+      setFormError(new AppError('activity.errorName'));
       return null;
     }
     if (selectedPeople.length === 0) {
-      setFormError('至少选择一名参与人员');
+      setFormError(new AppError('activity.errorParticipants'));
       return null;
     }
 
     if (mode === 'equal') {
       if (parsedTotal === null) {
-        setFormError('请输入有效的活动总额');
+        setFormError(new AppError('activity.errorTotalInvalid'));
         return null;
       }
       if (parsedTotal <= 0) {
-        setFormError('活动总额必须大于 0');
+        setFormError(new AppError('activity.errorTotalPositive'));
         return null;
       }
       return {
@@ -171,7 +170,9 @@ export default function ActivityModal({
     for (const person of selectedPeople) {
       const amount = parseMoneyToCents(customInputs[person.id] ?? '');
       if (amount === null) {
-        setFormError(`请填写${person.name} 的金额`);
+        setFormError(
+          new AppError('activity.errorAmountRequired', { name: person.name }),
+        );
         return null;
       }
       if (amount > 0) hasPositive = true;
@@ -179,7 +180,7 @@ export default function ActivityModal({
     }
 
     if (!hasPositive) {
-      setFormError('至少填写一笔大于 0 的金额');
+      setFormError(new AppError('activity.errorPositive'));
       return null;
     }
 
@@ -195,7 +196,7 @@ export default function ActivityModal({
     try {
       onSubmit(input);
     } catch (error) {
-      setFormError(messageOf(error, '保存活动失败'));
+      setFormError(toAppError(error, 'activity.errorSave'));
     }
   };
 
@@ -209,19 +210,19 @@ export default function ActivityModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={activity ? '编辑活动' : '添加活动'}
+      title={activity ? t('activity.editTitle') : t('activity.addTitle')}
       footer={
         <>
           {activity ? (
             <Button variant="ghost" className="activity-delete" onClick={() => onDelete?.()}>
-              删除活动
+              {t('activity.delete')}
             </Button>
           ) : null}
           <Dialog.Close asChild>
-            <Button variant="secondary">取消</Button>
+            <Button variant="secondary">{t('common.cancel')}</Button>
           </Dialog.Close>
           <Button type="submit" form="activity-form" variant="primary">
-            保存活动
+            {t('activity.save')}
           </Button>
         </>
       }
@@ -229,19 +230,19 @@ export default function ActivityModal({
       <form id="activity-form" className="activity-form" onSubmit={handleSubmit}>
         {formError ? (
           <p className="inline-error form-error" role="alert">
-            {formError}
+            {errorText(formError, t)}
           </p>
         ) : null}
 
         <div className="form-field">
-          <label htmlFor="activity-name">活动名称</label>
+          <label htmlFor="activity-name">{t('activity.nameLabel')}</label>
           <input
             id="activity-name"
             className="text-input"
             value={name}
             autoFocus
             maxLength={40}
-            placeholder="例如：住宿、晚餐、门票"
+            placeholder={t('activity.namePlaceholder')}
             onChange={(event) => {
               setName(event.target.value);
               if (formError) setFormError(null);
@@ -251,10 +252,10 @@ export default function ActivityModal({
         </div>
 
         <fieldset className="activity-fieldset">
-          <legend>参与人员</legend>
+          <legend>{t('activity.participants')}</legend>
           <div className="participant-grid">
             {people.length === 0 ? (
-              <p className="field-hint">请先在项目里添加人员。</p>
+              <p className="field-hint">{t('activity.noPeople')}</p>
             ) : (
               people.map((person) => (
                 <label className="participant-option" key={person.id}>
@@ -271,32 +272,32 @@ export default function ActivityModal({
         </fieldset>
 
         <fieldset className="activity-fieldset">
-          <legend>分摊方式</legend>
+          <legend>{t('activity.splitMode')}</legend>
           <div className="mode-options">
             <label className="mode-option">
               <input
                 type="radio"
                 name="split-mode"
-                aria-label="均摊"
+                aria-label={t('activity.equal')}
                 checked={mode === 'equal'}
                 onChange={() => switchMode('equal')}
               />
               <span>
-                <strong>均摊</strong>
-                <small>按总额平均分给选中人员</small>
+                <strong>{t('activity.equal')}</strong>
+                <small>{t('activity.equalHint')}</small>
               </span>
             </label>
             <label className="mode-option">
               <input
                 type="radio"
                 name="split-mode"
-                aria-label="独立输入"
+                aria-label={t('activity.custom')}
                 checked={mode === 'custom'}
                 onChange={() => switchMode('custom')}
               />
               <span>
-                <strong>独立输入</strong>
-                <small>逐人填写各自金额</small>
+                <strong>{t('activity.custom')}</strong>
+                <small>{t('activity.customHint')}</small>
               </span>
             </label>
           </div>
@@ -306,7 +307,7 @@ export default function ActivityModal({
           <>
             <MoneyInput
               id="activity-total"
-              label="活动总额"
+              label={t('activity.totalLabel')}
               value={totalInput}
               onChange={(value) => {
                 setTotalInput(value);
@@ -321,8 +322,8 @@ export default function ActivityModal({
 
             <div className="split-preview">
               <div className="split-preview-heading">
-                <span>每人分摊</span>
-                <span className="field-hint">除不尽时，前几位多 1 分钱</span>
+                <span>{t('activity.perPerson')}</span>
+                <span className="field-hint">{t('activity.roundingHint')}</span>
               </div>
               {parsedTotal !== null && parsedTotal > 0 && selectedPeople.length > 0 ? (
                 selectedPeople.map((person, index) => (
@@ -332,20 +333,20 @@ export default function ActivityModal({
                   </div>
                 ))
               ) : (
-                <p className="field-hint">输入总额并勾选参与人员后，这里会显示每个人的精确金额。</p>
+                <p className="field-hint">{t('activity.previewHint')}</p>
               )}
             </div>
           </>
         ) : (
           <div className="custom-amounts">
             {selectedPeople.length === 0 ? (
-              <p className="field-hint">请先勾选参与人员。</p>
+              <p className="field-hint">{t('activity.selectParticipants')}</p>
             ) : (
               selectedPeople.map((person) => (
                 <MoneyInput
                   key={person.id}
                   id={`activity-amount-${person.id}`}
-                  label={`${person.name} 的金额`}
+                  label={t('activity.amountLabel', { name: person.name })}
                   value={customInputs[person.id] ?? ''}
                   onChange={(value) => {
                     setCustomInputs((current) => ({
@@ -363,7 +364,7 @@ export default function ActivityModal({
               ))
             )}
             <div className="custom-total">
-              <span>活动合计</span>
+              <span>{t('activity.customTotal')}</span>
               <strong>{formatYuan(customTotal)}</strong>
             </div>
           </div>

@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { formatYuan, parseMoneyToCents } from '@shared/money';
-import { calculateAmountExpression } from '../lib/calculator';
+import { useI18n, type MessageKey } from '../i18n';
+import { calculateAmountExpression, type CalculationErrorCode } from '../lib/calculator';
 
 export interface CalculatorPanelProps {
   label: string;
@@ -12,8 +13,8 @@ export interface CalculatorPanelProps {
 
 type Key =
   | { kind: 'digit'; label: string }
-  | { kind: 'operator'; label: string; aria: string; value: string }
-  | { kind: 'paren'; label: string; aria: string; value: '(' | ')' }
+  | { kind: 'operator'; label: string; ariaKey: MessageKey; value: string }
+  | { kind: 'paren'; label: string; ariaKey: MessageKey; value: '(' | ')' }
   | { kind: 'decimal'; label: string }
   | { kind: 'clear' }
   | { kind: 'backspace' }
@@ -22,27 +23,27 @@ type Key =
 const keys: Key[][] = [
   [
     { kind: 'clear' },
-    { kind: 'paren', label: '(', aria: '左括号', value: '(' },
-    { kind: 'paren', label: ')', aria: '右括号', value: ')' },
-    { kind: 'operator', label: '÷', aria: '除', value: '/' },
+    { kind: 'paren', label: '(', ariaKey: 'calculator.leftParen', value: '(' },
+    { kind: 'paren', label: ')', ariaKey: 'calculator.rightParen', value: ')' },
+    { kind: 'operator', label: '÷', ariaKey: 'calculator.divide', value: '/' },
   ],
   [
     { kind: 'digit', label: '7' },
     { kind: 'digit', label: '8' },
     { kind: 'digit', label: '9' },
-    { kind: 'operator', label: '×', aria: '乘', value: '*' },
+    { kind: 'operator', label: '×', ariaKey: 'calculator.multiply', value: '*' },
   ],
   [
     { kind: 'digit', label: '4' },
     { kind: 'digit', label: '5' },
     { kind: 'digit', label: '6' },
-    { kind: 'operator', label: '−', aria: '减', value: '-' },
+    { kind: 'operator', label: '−', ariaKey: 'calculator.subtract', value: '-' },
   ],
   [
     { kind: 'digit', label: '1' },
     { kind: 'digit', label: '2' },
     { kind: 'digit', label: '3' },
-    { kind: 'operator', label: '+', aria: '加', value: '+' },
+    { kind: 'operator', label: '+', ariaKey: 'calculator.add', value: '+' },
   ],
   [
     { kind: 'digit', label: '0' },
@@ -65,7 +66,8 @@ function openParenCount(expression: string): number {
   return count;
 }
 
-function formatPreview(amount: string): string {  const cents = parseMoneyToCents(amount);
+function formatPreview(amount: string): string {
+  const cents = parseMoneyToCents(amount);
   return cents === null ? `¥${amount}` : formatYuan(cents);
 }
 
@@ -75,8 +77,9 @@ export default function CalculatorPanel({
   onApply,
   onClose,
 }: CalculatorPanelProps) {
+  const { t } = useI18n();
   const [expression, setExpression] = useState(() => initialExpression(initialValue));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CalculationErrorCode | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -136,7 +139,7 @@ export default function CalculatorPanel({
   const apply = () => {
     const result = calculateAmountExpression(expression);
     if (!result.ok) {
-      setError(result.error);
+      setError(result.errorCode);
       return;
     }
     onApply(result.amount);
@@ -199,16 +202,16 @@ export default function CalculatorPanel({
       ref={panelRef}
       className="calculator-panel"
       role="dialog"
-      aria-label={`计算器：${label}`}
+      aria-label={t('calculator.dialogAria', { label })}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
     >
       <div className="calculator-header">
-        <span>计算器</span>
+        <span>{t('calculator.title')}</span>
         <button
           type="button"
           className="calculator-close"
-          aria-label="关闭计算器"
+          aria-label={t('calculator.closeAria')}
           onClick={onClose}
         >
           <X size={16} aria-hidden="true" />
@@ -216,18 +219,18 @@ export default function CalculatorPanel({
       </div>
 
       <div className="calculator-display">
-        <div className="calculator-expression" aria-label="计算器表达式">
+        <div className="calculator-expression" aria-label={t('calculator.expressionAria')}>
           {expression || '0'}
         </div>
         <div className="calculator-result" aria-live="polite">
           {error ? (
             <span className="calculator-error" role="alert">
-              {error}
+              {t(error)}
             </span>
           ) : preview?.ok ? (
             `= ${formatPreview(preview.amount)}`
           ) : (
-            <span className="calculator-placeholder">输入算式后按 =</span>
+            <span className="calculator-placeholder">{t('calculator.placeholder')}</span>
           )}
         </div>
       </div>
@@ -259,7 +262,7 @@ export default function CalculatorPanel({
                 type="button"
                 className="calculator-key calculator-key--operator"
                 key={`${key.label}-${index}`}
-                aria-label={key.aria}
+                aria-label={t(key.ariaKey)}
                 onClick={() => pressOperator(key.value)}
               >
                 {key.label}
@@ -272,7 +275,7 @@ export default function CalculatorPanel({
                 type="button"
                 className="calculator-key calculator-key--utility"
                 key={`${key.label}-${index}`}
-                aria-label={key.aria}
+                aria-label={t(key.ariaKey)}
                 onClick={() => pressParen(key.value)}
               >
                 {key.label}
@@ -285,7 +288,7 @@ export default function CalculatorPanel({
                 type="button"
                 className="calculator-key"
                 key="decimal"
-                aria-label="小数点"
+                aria-label={t('calculator.decimal')}
                 onClick={pressDecimal}
               >
                 .
@@ -298,7 +301,7 @@ export default function CalculatorPanel({
                 type="button"
                 className="calculator-key calculator-key--utility"
                 key="clear"
-                aria-label="清空"
+                aria-label={t('calculator.clear')}
                 onClick={() => {
                   setExpression('');
                   setError(null);
@@ -314,7 +317,7 @@ export default function CalculatorPanel({
                 type="button"
                 className="calculator-key calculator-key--utility"
                 key="backspace"
-                aria-label="退格"
+                aria-label={t('calculator.backspace')}
                 onClick={pressBackspace}
               >
                 ⌫
@@ -326,7 +329,7 @@ export default function CalculatorPanel({
               type="button"
               className="calculator-key calculator-key--equals"
               key="apply"
-              aria-label="等于"
+              aria-label={t('calculator.equals')}
               onClick={apply}
             >
               =

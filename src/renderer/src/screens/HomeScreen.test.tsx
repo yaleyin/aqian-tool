@@ -14,7 +14,7 @@ describe('HomeScreen', () => {
 
     render(<HomeScreen onCreateProject={onCreateProject} onOpenHistory={onOpenHistory} />);
 
-    expect(screen.getByRole('heading', { name: 'A钱小工具' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Aqian' })).toBeInTheDocument();
     expect(screen.getByText('把每一次出行的花销，算得明明白白。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '新建消费项目' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '历史消费项目' })).toBeInTheDocument();
@@ -38,7 +38,7 @@ describe('HomeScreen', () => {
     await user.type(screen.getByLabelText('项目名称'), '云南行');
     await user.click(screen.getByRole('button', { name: '创建项目' }));
 
-    expect(await screen.findByText('项目名称已存在')).toBeInTheDocument();
+    expect(await screen.findByText(/项目名称已存在/)).toBeInTheDocument();
   });
 
   test('opens history', async () => {

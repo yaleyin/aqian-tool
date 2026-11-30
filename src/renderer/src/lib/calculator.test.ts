@@ -18,11 +18,11 @@ describe('calculateAmountExpression', () => {
   });
 
   test.each([
-    ['1/0', '不能除以 0'],
-    ['1-2', '金额不能为负数'],
-    ['9999999.99+0.01', '金额过大'],
-  ])('reports the expected domain error for %s', (expression, error) => {
-    expect(calculateAmountExpression(expression)).toEqual({ ok: false, error });
+    ['1/0', 'calculator.errorDivideByZero'],
+    ['1-2', 'calculator.errorNegative'],
+    ['9999999.99+0.01', 'calculator.errorTooLarge'],
+  ])('reports the expected domain error for %s', (expression, errorCode) => {
+    expect(calculateAmountExpression(expression)).toEqual({ ok: false, errorCode });
   });
 
   test.each(['', '1+', '(1+2', '1+2)', 'abc', '1.2.3', '1++2'])(
@@ -30,7 +30,7 @@ describe('calculateAmountExpression', () => {
     (expression) => {
       const result = calculateAmountExpression(expression);
       expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.length).toBeGreaterThan(0);
+      if (!result.ok) expect(result.errorCode.length).toBeGreaterThan(0);
     },
   );
 });

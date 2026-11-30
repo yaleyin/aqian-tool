@@ -1,17 +1,20 @@
 import { z } from 'zod';
+import { AppError } from './errors';
 import { nameKey, normalizeName } from './names';
 import type { Activity, Person, Project, Share } from './types';
 
+// Validation messages below are developer-facing only. User-facing text lives in
+// the i18n dictionaries and is attached by parseProject as a single error code.
 const NonEmptyName = (max: number, label: string) =>
   z
     .string()
     .transform(normalizeName)
-    .refine((value) => value.length > 0, `${label}不能为空`)
-    .refine((value) => value.length <= max, `${label}不能超过 ${max} 个字符`);
+    .refine((value) => value.length > 0, `${label} must not be empty`)
+    .refine((value) => value.length <= max, `${label} must be at most ${max} characters`);
 
 const PersonSchema = z.object({
   id: z.string().min(1),
-  name: NonEmptyName(20, '人员名称'),
+  name: NonEmptyName(20, 'Person name'),
   createdAt: z.string().min(1),
 });
 
@@ -22,26 +25,26 @@ const ShareSchema = z.object({
 
 const EqualActivitySchema = z.object({
   id: z.string().min(1),
-  name: NonEmptyName(40, '活动名称'),
+  name: NonEmptyName(40, 'Activity name'),
   createdAt: z.string().min(1),
   mode: z.literal('equal'),
   totalCents: z.number().int().positive(),
-  participantIds: z.array(z.string().min(1)).min(1, '至少选择一名参与人员'),
+  participantIds: z.array(z.string().min(1)).min(1, 'Select at least one participant'),
 });
 
 const CustomActivitySchema = z
   .object({
     id: z.string().min(1),
-    name: NonEmptyName(40, '活动名称'),
+    name: NonEmptyName(40, 'Activity name'),
     createdAt: z.string().min(1),
     mode: z.literal('custom'),
-    shares: z.array(ShareSchema).min(1, '至少填写一笔金额'),
+    shares: z.array(ShareSchema).min(1, 'Enter at least one amount'),
   })
   .superRefine((value, context) => {
     if (!value.shares.some((share) => share.amountCents > 0)) {
       context.addIssue({
         code: 'custom',
-        message: '至少填写一笔大于 0 的金额',
+        message: 'Enter at least one amount greater than 0',
         path: ['shares'],
       });
     }
@@ -51,7 +54,7 @@ const CustomActivitySchema = z
       if (personIds.has(share.personId)) {
         context.addIssue({
           code: 'custom',
-          message: '同一人员不能重复填写金额',
+          message: 'A person can only appear once',
           path: ['shares'],
         });
         break;
@@ -66,7 +69,7 @@ const ProjectSchema = z
   .object({
     schemaVersion: z.literal(1),
     id: z.string().min(1),
-    name: NonEmptyName(40, '项目名称'),
+    name: NonEmptyName(40, 'Project name'),
     createdAt: z.string().min(1),
     updatedAt: z.string().min(1),
     people: z.array(PersonSchema),
@@ -80,7 +83,7 @@ const ProjectSchema = z
       if (personIds.has(person.id)) {
         context.addIssue({
           code: 'custom',
-          message: '人员 ID 重复',
+          message: 'Duplicate person id',
           path: ['people'],
         });
       }
@@ -90,7 +93,7 @@ const ProjectSchema = z
       if (personNameKeys.has(key)) {
         context.addIssue({
           code: 'custom',
-          message: '人员名称重复',
+          message: 'Duplicate person name',
           path: ['people'],
         });
       }
@@ -102,7 +105,7 @@ const ProjectSchema = z
       if (activityIds.has(activity.id)) {
         context.addIssue({
           code: 'custom',
-          message: '活动 ID 重复',
+          message: 'Duplicate activity id',
           path: ['activities'],
         });
       }
@@ -114,14 +117,14 @@ const ProjectSchema = z
           if (!personIds.has(personId)) {
             context.addIssue({
               code: 'custom',
-              message: '活动包含不存在的人员',
+              message: 'Activity references a missing person',
               path: ['activities'],
             });
           }
           if (participantIds.has(personId)) {
             context.addIssue({
               code: 'custom',
-              message: '活动人员重复',
+              message: 'Duplicate activity participant',
               path: ['activities'],
             });
           }
@@ -132,7 +135,7 @@ const ProjectSchema = z
           if (!personIds.has(share.personId)) {
             context.addIssue({
               code: 'custom',
-              message: '活动包含不存在的人员',
+              message: 'Activity references a missing person',
               path: ['activities'],
             });
           }
@@ -142,7 +145,11 @@ const ProjectSchema = z
   });
 
 export function parseProject(input: unknown): Project {
-  return ProjectSchema.parse(input) as Project;
+  const result = ProjectSchema.safeParse(input);
+  if (!result.success) {
+    throw new AppError('errors.invalidProjectData');
+  }
+  return result.data as Project;
 }
 
 export type { Activity, Person, Project, Share };

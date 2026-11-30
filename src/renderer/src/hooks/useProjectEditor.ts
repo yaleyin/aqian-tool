@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toAppError, type AppError } from '@shared/errors';
 import type { Project } from '@shared/types';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -6,28 +7,24 @@ export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 export interface ProjectEditor {
   project: Project | null;
   loading: boolean;
-  loadError: string | null;
+  loadError: AppError | null;
   recoveredFromBackup: boolean;
   saveState: SaveState;
-  saveError: string | null;
+  saveError: AppError | null;
   savedAt: string | null;
   mutate: (updater: (project: Project) => Project) => void;
   retrySave: () => void;
-  flushSaves: () => Promise<{ ok: boolean; error: string | null }>;
+  flushSaves: () => Promise<{ ok: boolean; error: AppError | null }>;
   rollbackToSaved: () => void;
-}
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 export function useProjectEditor(projectId: string): ProjectEditor {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<AppError | null>(null);
   const [recoveredFromBackup, setRecoveredFromBackup] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<AppError | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const projectRef = useRef<Project | null>(null);
@@ -35,7 +32,7 @@ export function useProjectEditor(projectId: string): ProjectEditor {
   const revisionRef = useRef(0);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const saveStateRef = useRef<SaveState>('idle');
-  const saveErrorRef = useRef<string | null>(null);
+  const saveErrorRef = useRef<AppError | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -67,7 +64,7 @@ export function useProjectEditor(projectId: string): ProjectEditor {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setLoadError(messageOf(error, '项目文件无法读取'));
+        setLoadError(toAppError(error, 'errors.readProjectFailed'));
         saveStateRef.current = 'idle';
         setSaveState('idle');
       })
@@ -102,7 +99,7 @@ export function useProjectEditor(projectId: string): ProjectEditor {
         }
       } catch (error) {
         if (revision === revisionRef.current) {
-          const message = messageOf(error, '保存失败');
+          const message = toAppError(error, 'errors.saveFailed');
           saveStateRef.current = 'error';
           saveErrorRef.current = message;
           setSaveError(message);

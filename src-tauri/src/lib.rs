@@ -1,36 +1,38 @@
+mod error;
 mod store;
 
+use error::AppResult;
 use std::path::PathBuf;
 use store::{LoadProjectResult, Project, ProjectSummary, Store};
 use tauri::{Manager, State};
 
 #[tauri::command]
-fn list_projects(store: State<'_, Store>) -> Result<Vec<ProjectSummary>, String> {
+fn list_projects(store: State<'_, Store>) -> AppResult<Vec<ProjectSummary>> {
     store.list()
 }
 
 #[tauri::command]
-fn create_project(name: String, store: State<'_, Store>) -> Result<Project, String> {
+fn create_project(name: String, store: State<'_, Store>) -> AppResult<Project> {
     store.create(&name)
 }
 
 #[tauri::command]
-fn load_project(id: String, store: State<'_, Store>) -> Result<LoadProjectResult, String> {
+fn load_project(id: String, store: State<'_, Store>) -> AppResult<LoadProjectResult> {
     store.load(&id)
 }
 
 #[tauri::command]
-fn save_project(project: Project, store: State<'_, Store>) -> Result<Project, String> {
+fn save_project(project: Project, store: State<'_, Store>) -> AppResult<Project> {
     store.save(project)
 }
 
 #[tauri::command]
-fn delete_project(id: String, store: State<'_, Store>) -> Result<(), String> {
+fn delete_project(id: String, store: State<'_, Store>) -> AppResult<()> {
     store.remove(&id)
 }
 
 #[tauri::command]
-fn open_data_folder(store: State<'_, Store>) -> Result<(), String> {
+fn open_data_folder(store: State<'_, Store>) -> AppResult<()> {
     store.open_folder()
 }
 

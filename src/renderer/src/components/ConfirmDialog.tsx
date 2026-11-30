@@ -1,4 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
+import { useI18n } from '../i18n';
 import Button from './Button';
 import Modal from './Modal';
 
@@ -21,6 +22,8 @@ export default function ConfirmDialog({
   onClose,
   tone = 'danger',
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
+
   return (
     <Modal
       open={open}
@@ -30,7 +33,7 @@ export default function ConfirmDialog({
         <>
           <Dialog.Close asChild>
             <Button variant="secondary" onClick={onClose}>
-              取消
+              {t('common.cancel')}
             </Button>
           </Dialog.Close>
           <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm}>

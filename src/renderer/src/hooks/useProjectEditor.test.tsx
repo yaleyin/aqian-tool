@@ -98,7 +98,8 @@ describe('useProjectEditor', () => {
     });
 
     await waitFor(() => expect(result.current.saveState).toBe('error'));
-    expect(result.current.saveError).toBe('磁盘已满');
+    expect(result.current.saveError?.code).toBe('errors.saveFailed');
+    expect(result.current.saveError?.detail).toBe('磁盘已满');
     expect(result.current.project?.name).toBe('新名字');
 
     act(() => result.current.retrySave());
@@ -116,7 +117,8 @@ describe('useProjectEditor', () => {
 
     const { result } = renderHook(() => useProjectEditor(baseProject.id));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.loadError).toBe('项目文件无法读取');
+    expect(result.current.loadError?.code).toBe('errors.readProjectFailed');
+    expect(result.current.loadError?.detail).toBe('项目文件无法读取');
     expect(result.current.project).toBeNull();
   });
 
@@ -132,7 +134,9 @@ describe('useProjectEditor', () => {
     });
 
     const outcome = await result.current.flushSaves();
-    expect(outcome).toEqual({ ok: false, error: '磁盘已满' });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.error?.code).toBe('errors.saveFailed');
+    expect(outcome.error?.detail).toBe('磁盘已满');
     await waitFor(() => expect(result.current.saveState).toBe('error'));
   });
 

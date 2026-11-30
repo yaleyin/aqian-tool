@@ -36,8 +36,19 @@ describe('tauriApi', () => {
     expect(invokeMock).toHaveBeenCalledWith('open_data_folder', undefined);
   });
 
-  test('normalizes string command errors into Error messages', async () => {
+  test('maps structured command errors to coded AppErrors', async () => {
+    invokeMock.mockRejectedValue({ code: 'errors.projectNameExists' });
+    await expect(tauriApi.createProject('duplicate')).rejects.toMatchObject({
+      code: 'errors.projectNameExists',
+      detail: undefined,
+    });
+  });
+
+  test('wraps plain command errors with a fallback code and detail', async () => {
     invokeMock.mockRejectedValue('项目名称已存在');
-    await expect(tauriApi.createProject('重复')).rejects.toThrow('项目名称已存在');
+    await expect(tauriApi.createProject('重复')).rejects.toMatchObject({
+      code: 'errors.unexpected',
+      detail: '项目名称已存在',
+    });
   });
 });

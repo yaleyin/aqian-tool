@@ -1,3 +1,4 @@
+use crate::error::{AppError, AppResult};
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -64,7 +65,7 @@ pub struct ProjectSummary {
     pub total_cents: i64,
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<AppError>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -93,22 +94,22 @@ impl Store {
         &self.data_dir
     }
 
-    fn ensure_dir(&self) -> Result<(), String> {
-        fs::create_dir_all(&self.data_dir).map_err(|error| format!("无法创建数据文件夹：{error}"))
+    fn ensure_dir(&self) -> AppResult<()> {
+        fs::create_dir_all(&self.data_dir).map_err(|error| AppError::with_detail("errors.createFolderFailed", error))
     }
 
-    fn validate_id(id: &str) -> Result<(), String> {
+    fn validate_id(id: &str) -> AppResult<()> {
         Uuid::parse_str(id)
             .map(|_| ())
-            .map_err(|_| "项目 ID 无效".to_string())
+            .map_err(|_| AppError::new("errors.invalidId"))
     }
 
-    fn project_path(&self, id: &str) -> Result<PathBuf, String> {
+    fn project_path(&self, id: &str) -> AppResult<PathBuf> {
         Self::validate_id(id)?;
         Ok(self.data_dir.join(format!("{id}.json")))
     }
 
-    fn backup_path(&self, id: &str) -> Result<PathBuf, String> {
+    fn backup_path(&self, id: &str) -> AppResult<PathBuf> {
         Self::validate_id(id)?;
         Ok(self.data_dir.join(format!("{id}.bak.json")))
     }
@@ -136,96 +137,96 @@ impl Store {
         Self::normalize_name(raw).to_lowercase()
     }
 
-    fn validate_project(project: &Project) -> Result<(), String> {
+    fn validate_project(project: &Project) -> AppResult<()> {
         if project.schema_version != 1 {
-            return Err("项目数据版本无效".to_string());
+            return Err(AppError::new("errors.invalidSchema"));
         }
         Self::validate_id(&project.id)?;
 
         let project_name = Self::normalize_name(&project.name);
         if project_name.is_empty() || project_name.chars().count() > 40 {
-            return Err("项目名称无效".to_string());
+            return Err(AppError::new("errors.invalidProjectName"));
         }
 
         let mut person_ids = HashSet::new();
         let mut person_names = HashSet::new();
         for person in &project.people {
             if person.id.is_empty() || !person_ids.insert(person.id.clone()) {
-                return Err("人员 ID 无效".to_string());
+                return Err(AppError::new("errors.invalidPersonId"));
             }
             let name = Self::normalize_name(&person.name);
             if name.is_empty() || name.chars().count() > 20 {
-                return Err("人员名称无效".to_string());
+                return Err(AppError::new("errors.invalidPersonName"));
             }
             if !person_names.insert(Self::name_key(&name)) {
-                return Err("人员名称重复".to_string());
+                return Err(AppError::new("errors.personNameExists"));
             }
         }
 
         let mut activity_ids = HashSet::new();
         for activity in &project.activities {
             if activity.id.is_empty() || !activity_ids.insert(activity.id.clone()) {
-                return Err("活动 ID 无效".to_string());
+                return Err(AppError::new("errors.invalidActivityId"));
             }
             let name = Self::normalize_name(&activity.name);
             if name.is_empty() || name.chars().count() > 40 {
-                return Err("活动名称无效".to_string());
+                return Err(AppError::new("errors.invalidActivityName"));
             }
 
             if activity.mode == "equal" {
                 let total = activity
                     .total_cents
-                    .ok_or_else(|| "均摊活动缺少总额".to_string())?;
+                    .ok_or_else(|| AppError::new("errors.missingTotal"))?;
                 if total <= 0 || total > MAX_AMOUNT_CENTS {
-                    return Err("活动总额无效".to_string());
+                    return Err(AppError::new("errors.invalidTotal"));
                 }
                 if activity.participant_ids.is_empty() {
-                    return Err("活动至少需要一名参与人员".to_string());
+                    return Err(AppError::new("errors.participantsRequired"));
                 }
                 let mut participants = HashSet::new();
                 for person_id in &activity.participant_ids {
                     if !person_ids.contains(person_id) {
-                        return Err("活动包含不存在的人员".to_string());
+                        return Err(AppError::new("errors.participantUnknown"));
                     }
                     if !participants.insert(person_id) {
-                        return Err("活动人员重复".to_string());
+                        return Err(AppError::new("errors.participantRepeated"));
                     }
                 }
             } else if activity.mode == "custom" {
                 if activity.shares.is_empty() {
-                    return Err("独立输入活动缺少金额".to_string());
+                    return Err(AppError::new("errors.sharesMissing"));
                 }
                 let mut people = HashSet::new();
                 let mut positive = false;
                 for share in &activity.shares {
                     if !person_ids.contains(&share.person_id) {
-                        return Err("活动包含不存在的人员".to_string());
+                        return Err(AppError::new("errors.participantUnknown"));
                     }
                     if !people.insert(&share.person_id) {
-                        return Err("活动人员重复".to_string());
+                        return Err(AppError::new("errors.participantRepeated"));
                     }
                     if share.amount_cents < 0 || share.amount_cents > MAX_AMOUNT_CENTS {
-                        return Err("活动金额无效".to_string());
+                        return Err(AppError::new("errors.invalidAmount"));
                     }
                     if share.amount_cents > 0 {
                         positive = true;
                     }
                 }
                 if !positive {
-                    return Err("独立输入活动至少需要一笔大于 0 的金额".to_string());
+                    return Err(AppError::new("errors.positiveShareRequired"));
                 }
             } else {
-                return Err("活动分摊方式无效".to_string());
+                return Err(AppError::new("errors.invalidMode"));
             }
         }
 
         Ok(())
     }
 
-    fn read_project(path: &Path) -> Result<Project, String> {
-        let raw = fs::read_to_string(path).map_err(|error| format!("读取项目失败：{error}"))?;
+    fn read_project(path: &Path) -> AppResult<Project> {
+        let raw = fs::read_to_string(path).map_err(|error| AppError::with_detail("errors.readProjectFailed", error))?;
         let project: Project =
-            serde_json::from_str(&raw).map_err(|_| "项目数据无效".to_string())?;
+            serde_json::from_str(&raw).map_err(|_| AppError::new("errors.invalidProjectData"))?;
         Self::validate_project(&project)?;
         Ok(project)
     }
@@ -255,14 +256,14 @@ impl Store {
         }
     }
 
-    pub fn list(&self) -> Result<Vec<ProjectSummary>, String> {
+    pub fn list(&self) -> AppResult<Vec<ProjectSummary>> {
         self.ensure_dir()?;
         let entries =
-            fs::read_dir(&self.data_dir).map_err(|error| format!("读取数据文件夹失败：{error}"))?;
+            fs::read_dir(&self.data_dir).map_err(|error| AppError::with_detail("errors.readFolderFailed", error))?;
         let mut summaries = Vec::new();
 
         for entry in entries {
-            let entry = entry.map_err(|error| format!("读取数据文件夹失败：{error}"))?;
+            let entry = entry.map_err(|error| AppError::with_detail("errors.readFolderFailed", error))?;
             let path = entry.path();
             if !path.is_file() {
                 continue;
@@ -293,7 +294,7 @@ impl Store {
                         activity_count: 0,
                         total_cents: 0,
                         status: "unreadable".to_string(),
-                        error: Some("项目文件无法读取".to_string()),
+                        error: Some(AppError::new("errors.projectUnreadable")),
                     });
                 }
             }
@@ -303,17 +304,17 @@ impl Store {
         Ok(summaries)
     }
 
-    pub fn create(&self, name: &str) -> Result<Project, String> {
+    pub fn create(&self, name: &str) -> AppResult<Project> {
         let name = Self::normalize_name(name);
         if name.is_empty() || name.chars().count() > 40 {
-            return Err("项目名称无效".to_string());
+            return Err(AppError::new("errors.invalidProjectName"));
         }
         self.ensure_dir()?;
         let exist = self.list()?.iter().any(|summary| {
             summary.status == "ok" && Self::name_key(&summary.name) == Self::name_key(&name)
         });
         if exist {
-            return Err("项目名称已存在".to_string());
+            return Err(AppError::new("errors.projectNameExists"));
         }
 
         let timestamp = Self::now();
@@ -329,7 +330,7 @@ impl Store {
         self.save(project)
     }
 
-    pub fn load(&self, id: &str) -> Result<LoadProjectResult, String> {
+    pub fn load(&self, id: &str) -> AppResult<LoadProjectResult> {
         self.ensure_dir()?;
         let main_path = self.project_path(id)?;
         match Self::read_project(&main_path) {
@@ -338,32 +339,32 @@ impl Store {
                     if let Ok(modified) = metadata.modified() {
                         self.mtimes
                             .lock()
-                            .map_err(|_| "状态锁定失败".to_string())?
+                            .map_err(|_| AppError::new("errors.stateLockFailed"))?
                             .insert(id.to_string(), Self::milliseconds(modified));
                     }
                 }
                 self.unreadable
                     .lock()
-                    .map_err(|_| "状态锁定失败".to_string())?
+                    .map_err(|_| AppError::new("errors.stateLockFailed"))?
                     .remove(id);
                 Ok(LoadProjectResult {
                     project,
                     recovered_from_backup: false,
                 })
             }
-            Err(main_error) => {
+            Err(_) => {
                 let backup_path = self.backup_path(id)?;
                 match Self::read_project(&backup_path) {
                     Ok(project) => {
                         self.unreadable
                             .lock()
-                            .map_err(|_| "状态锁定失败".to_string())?
+                            .map_err(|_| AppError::new("errors.stateLockFailed"))?
                             .insert(id.to_string());
                         if let Ok(metadata) = fs::metadata(&main_path) {
                             if let Ok(modified) = metadata.modified() {
                                 self.mtimes
                                     .lock()
-                                    .map_err(|_| "状态锁定失败".to_string())?
+                                    .map_err(|_| AppError::new("errors.stateLockFailed"))?
                                     .insert(id.to_string(), Self::milliseconds(modified));
                             }
                         }
@@ -373,10 +374,10 @@ impl Store {
                         })
                     }
                     Err(_) => {
-                        if main_error.contains("读取项目失败") && !main_path.exists() {
-                            Err("项目不存在".to_string())
+                        if !main_path.exists() {
+                            Err(AppError::new("errors.projectNotFound"))
                         } else {
-                            Err("项目文件无法读取".to_string())
+                            Err(AppError::new("errors.projectUnreadable"))
                         }
                     }
                 }
@@ -384,7 +385,7 @@ impl Store {
         }
     }
 
-    pub fn save(&self, mut project: Project) -> Result<Project, String> {
+    pub fn save(&self, mut project: Project) -> AppResult<Project> {
         project.name = Self::normalize_name(&project.name);
         Self::validate_project(&project)?;
         self.ensure_dir()?;
@@ -395,7 +396,7 @@ impl Store {
                 && Self::name_key(&summary.name) == Self::name_key(&project.name)
         });
         if exist {
-            return Err("项目名称已存在".to_string());
+            return Err(AppError::new("errors.projectNameExists"));
         }
 
         let target_path = self.project_path(&project.id)?;
@@ -404,11 +405,11 @@ impl Store {
 
         if let Some(metadata) = &existing {
             if let Ok(modified) = metadata.modified() {
-                let mtimes = self.mtimes.lock().map_err(|_| "状态锁定失败".to_string())?;
+                let mtimes = self.mtimes.lock().map_err(|_| AppError::new("errors.stateLockFailed"))?;
                 if let Some(known) = mtimes.get(&project.id) {
                     if Self::milliseconds(modified).abs_diff(*known) > 1 {
                         return Err(
-                            "项目文件已被外部修改，请返回历史重新打开后再保存。".to_string()
+                            AppError::new("errors.externalModified")
                         );
                     }
                 }
@@ -418,70 +419,70 @@ impl Store {
         let repairing_unreadable = self
             .unreadable
             .lock()
-            .map_err(|_| "状态锁定失败".to_string())?
+            .map_err(|_| AppError::new("errors.stateLockFailed"))?
             .contains(&project.id);
 
         if existing.is_some() && !repairing_unreadable {
             fs::copy(&target_path, &backup_path)
-                .map_err(|error| format!("保存备份失败：{error}"))?;
+                .map_err(|error| AppError::with_detail("errors.backupFailed", error))?;
         }
 
         project.updated_at = Self::now();
         let json = serde_json::to_string_pretty(&project)
-            .map_err(|error| format!("序列化项目失败：{error}"))?;
+            .map_err(|error| AppError::with_detail("errors.serializeFailed", error))?;
         self.atomic_write(&target_path, &json)?;
 
         if let Ok(metadata) = fs::metadata(&target_path) {
             if let Ok(modified) = metadata.modified() {
                 self.mtimes
                     .lock()
-                    .map_err(|_| "状态锁定失败".to_string())?
+                    .map_err(|_| AppError::new("errors.stateLockFailed"))?
                     .insert(project.id.clone(), Self::milliseconds(modified));
             }
         }
         self.unreadable
             .lock()
-            .map_err(|_| "状态锁定失败".to_string())?
+            .map_err(|_| AppError::new("errors.stateLockFailed"))?
             .remove(&project.id);
 
         Ok(project)
     }
 
-    pub fn remove(&self, id: &str) -> Result<(), String> {
+    pub fn remove(&self, id: &str) -> AppResult<()> {
         self.ensure_dir()?;
         for path in [self.project_path(id)?, self.backup_path(id)?] {
             if path.exists() {
-                trash::delete(&path).map_err(|error| format!("无法移入回收站：{error}"))?;
+                trash::delete(&path).map_err(|error| AppError::with_detail("errors.trashFailed", error))?;
             }
         }
         self.mtimes
             .lock()
-            .map_err(|_| "状态锁定失败".to_string())?
+            .map_err(|_| AppError::new("errors.stateLockFailed"))?
             .remove(id);
         self.unreadable
             .lock()
-            .map_err(|_| "状态锁定失败".to_string())?
+            .map_err(|_| AppError::new("errors.stateLockFailed"))?
             .remove(id);
         Ok(())
     }
 
-    pub fn open_folder(&self) -> Result<(), String> {
+    pub fn open_folder(&self) -> AppResult<()> {
         self.ensure_dir()?;
-        open::that(self.data_dir()).map_err(|error| format!("无法打开数据文件夹：{error}"))
+        open::that(self.data_dir()).map_err(|error| AppError::with_detail("errors.openFolderFailed", error))
     }
 
-    fn atomic_write(&self, target: &Path, contents: &str) -> Result<(), String> {
+    fn atomic_write(&self, target: &Path, contents: &str) -> AppResult<()> {
         let mut temporary =
-            NamedTempFile::new_in(&self.data_dir).map_err(|error| format!("保存失败：{error}"))?;
+            NamedTempFile::new_in(&self.data_dir).map_err(|error| AppError::with_detail("errors.saveFailed", error))?;
         temporary
             .write_all(contents.as_bytes())
-            .map_err(|error| format!("保存失败：{error}"))?;
+            .map_err(|error| AppError::with_detail("errors.saveFailed", error))?;
         temporary
             .flush()
-            .map_err(|error| format!("保存失败：{error}"))?;
+            .map_err(|error| AppError::with_detail("errors.saveFailed", error))?;
         temporary
             .persist(target)
-            .map_err(|error| format!("保存失败：{}", error.error))?;
+            .map_err(|error| AppError::with_detail("errors.saveFailed", error.error))?;
         Ok(())
     }
 }
@@ -516,6 +517,15 @@ mod tests {
         let (store, _directory) = test_store();
         store.create("云南行").expect("create");
         assert!(store.create(" 云南行 ").is_err());
+    }
+
+    #[test]
+    fn duplicate_name_reports_a_coded_error() {
+        let (store, _directory) = test_store();
+        store.create("云南行").expect("create");
+        let error = store.create(" 云南行 ").expect_err("duplicate");
+        assert_eq!(error.code, "errors.projectNameExists");
+        assert!(error.detail.is_none());
     }
 
     #[test]

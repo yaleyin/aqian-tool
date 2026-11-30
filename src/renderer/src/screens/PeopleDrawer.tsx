@@ -1,7 +1,9 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { AppError, toAppError } from '@shared/errors';
 import { addPerson, deletePerson, renamePerson } from '@shared/projectOps';
 import type { Person, Project } from '@shared/types';
+import { errorText, useI18n } from '../i18n';
 import Button from '../components/Button';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Modal from '../components/Modal';
@@ -11,10 +13,6 @@ export interface PeopleDrawerProps {
   project: Project;
   onClose: () => void;
   mutate: (updater: (project: Project) => Project) => void;
-}
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? error.message : fallback;
 }
 
 function affectedActivities(project: Project, person: Person): number {
@@ -39,19 +37,23 @@ export default function PeopleDrawer({
   onClose,
   mutate,
 }: PeopleDrawerProps) {
+  const { t } = useI18n();
   const [addName, setAddName] = useState('');
-  const [addError, setAddError] = useState<string | null>(null);
+  const [addError, setAddError] = useState<AppError | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
-  const [editError, setEditError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<AppError | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Person | null>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
   const skipEditBlurRef = useRef(false);
 
+  const nameRequired = () =>
+    new AppError('errors.required', { fieldKey: 'fields.personName' });
+
   const handleAdd = () => {
     const value = addName.trim();
     if (!value) {
-      setAddError('人员名称不能为空');
+      setAddError(nameRequired());
       return;
     }
 
@@ -62,7 +64,7 @@ export default function PeopleDrawer({
       setAddError(null);
       queueMicrotask(() => addInputRef.current?.focus());
     } catch (error) {
-      setAddError(messageOf(error, '添加人员失败'));
+      setAddError(toAppError(error, 'people.addFailed'));
     }
   };
 
@@ -93,7 +95,7 @@ export default function PeopleDrawer({
   const commitRename = (person: Person) => {
     const value = editName.trim();
     if (!value) {
-      setEditError('人员名称不能为空');
+      setEditError(nameRequired());
       return;
     }
     if (value === person.name) {
@@ -108,7 +110,7 @@ export default function PeopleDrawer({
       setEditingId(null);
       setEditError(null);
     } catch (error) {
-      setEditError(messageOf(error, '修改人员名称失败'));
+      setEditError(toAppError(error, 'people.renameFailed'));
     }
   };
 
@@ -141,12 +143,12 @@ export default function PeopleDrawer({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title="人员" variant="drawer">
+      <Modal open={open} onClose={onClose} title={t('people.title')} variant="drawer">
         <div className="people-drawer">
           {project.people.length === 0 ? (
             <div className="drawer-empty">
-              <p>还没有人员</p>
-              <span>先在下面添加参与这次出行的人。</span>
+              <p>{t('people.emptyTitle')}</p>
+              <span>{t('people.emptyHint')}</span>
             </div>
           ) : (
             <div className="people-list">
@@ -156,7 +158,7 @@ export default function PeopleDrawer({
                     <div className="person-edit-block">
                       <input
                         className="text-input"
-                        aria-label={`编辑人员姓名：${person.name}`}
+                        aria-label={t('people.editNameAria', { name: person.name })}
                         value={editName}
                         autoFocus
                         maxLength={20}
@@ -176,7 +178,7 @@ export default function PeopleDrawer({
                       />
                       {editError ? (
                         <p className="inline-error" role="alert">
-                          {editError}
+                          {errorText(editError, t)}
                         </p>
                       ) : null}
                     </div>
@@ -187,7 +189,7 @@ export default function PeopleDrawer({
                     <Button
                       variant="ghost"
                       className="icon-button"
-                      aria-label={`编辑人员：${person.name}`}
+                      aria-label={t('people.editAria', { name: person.name })}
                       onClick={() => startRename(person)}
                     >
                       <Pencil size={16} aria-hidden="true" />
@@ -195,7 +197,7 @@ export default function PeopleDrawer({
                     <Button
                       variant="ghost"
                       className="icon-button icon-button--danger"
-                      aria-label={`删除人员：${person.name}`}
+                      aria-label={t('people.deleteAria', { name: person.name })}
                       onClick={() => setDeleteTarget(person)}
                     >
                       <Trash2 size={16} aria-hidden="true" />
@@ -207,7 +209,7 @@ export default function PeopleDrawer({
           )}
 
           <form className="add-person-form" onSubmit={handleAddSubmit}>
-            <label htmlFor="new-person-name">人员姓名</label>
+            <label htmlFor="new-person-name">{t('people.nameLabel')}</label>
             <div className="add-person-row">
               <input
                 ref={addInputRef}
@@ -216,7 +218,7 @@ export default function PeopleDrawer({
                 value={addName}
                 autoFocus
                 maxLength={20}
-                placeholder="输入人员姓名"
+                placeholder={t('people.namePlaceholder')}
                 aria-invalid={Boolean(addError)}
                 onChange={(event) => {
                   setAddName(event.target.value);
@@ -228,14 +230,14 @@ export default function PeopleDrawer({
                 type="submit"
                 variant="primary"
                 className="icon-button"
-                aria-label="添加人员"
+                aria-label={t('people.addAria')}
               >
                 <Plus size={20} aria-hidden="true" />
               </Button>
             </div>
             {addError ? (
               <p className="inline-error" role="alert">
-                {addError}
+                {errorText(addError, t)}
               </p>
             ) : null}
           </form>
@@ -244,13 +246,13 @@ export default function PeopleDrawer({
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="删除人员？"
+        title={t('people.deleteTitle')}
         description={
           deleteTarget
-            ? `删除后，TA 将从 ${affected} 个活动中移除；其中 ${empty} 个活动会因没有有效分摊而删除。`
+            ? t('people.deleteDescription', { affected, empty })
             : ''
         }
-        confirmLabel="删除人员"
+        confirmLabel={t('people.deleteConfirm')}
         onConfirm={confirmDelete}
         onClose={() => setDeleteTarget(null)}
       />

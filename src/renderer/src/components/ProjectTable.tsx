@@ -6,6 +6,7 @@ import {
   getPersonTotalCents,
 } from '@shared/projectOps';
 import type { Project } from '@shared/types';
+import { useI18n } from '../i18n';
 import Button from './Button';
 import EmptyState from './EmptyState';
 
@@ -22,16 +23,18 @@ export default function ProjectTable({
   onAddPerson,
   onAddActivity,
 }: ProjectTableProps) {
+  const { t } = useI18n();
+
   if (project.people.length === 0) {
     return (
       <EmptyState
         icon={<Users size={28} aria-hidden="true" />}
-        title="先添加人员"
-        description="添加参与人员后，才能记录活动并计算每个人应付多少。"
+        title={t('table.emptyTitle')}
+        description={t('table.emptyDescription')}
         action={
           <Button variant="primary" onClick={onAddPerson}>
             <Plus size={18} aria-hidden="true" />
-            添加人员
+            {t('table.addPerson')}
           </Button>
         }
       />
@@ -55,31 +58,32 @@ export default function ProjectTable({
       {project.activities.length === 0 ? (
         <div className="table-hint">
           <div>
-            <strong>还没有活动</strong>
-            <span>添加第一个活动后这里会自动计算分摊。</span>
+            <strong>{t('table.noActivities')}</strong>
+            <span>{t('table.noActivitiesHint')}</span>
           </div>
           <Button variant="secondary" size="sm" onClick={onAddActivity}>
             <Plus size={16} aria-hidden="true" />
-            添加活动
+            {t('table.addActivity')}
           </Button>
         </div>
       ) : null}
 
       <div className="table-scroll">
-        <table className="project-table" aria-label="项目分摊表">
+        <table className="project-table" aria-label={t('table.label')}>
           <thead>
             <tr>
               <th scope="col" className="person-column">
-                人员
+                {t('table.personColumn')}
               </th>
               {project.activities.map((activity) => (
                 <th scope="col" key={activity.id} className="activity-column">
                   <button
                     type="button"
                     className="activity-heading"
-                    aria-label={`编辑活动：${activity.name}，总额 ${formatYuan(
-                      getActivityTotalCents(activity),
-                    )}`}
+                    aria-label={t('table.editActivityAria', {
+                      name: activity.name,
+                      total: formatYuan(getActivityTotalCents(activity)),
+                    })}
                     title={activity.name}
                     onClick={() => onEditActivity(activity.id)}
                   >
@@ -91,7 +95,7 @@ export default function ProjectTable({
                 </th>
               ))}
               <th scope="col" className="total-column">
-                应付合计
+                {t('table.totalColumn')}
               </th>
             </tr>
           </thead>
@@ -106,7 +110,7 @@ export default function ProjectTable({
                   return (
                     <td key={activity.id} className="money-cell">
                       {amount === undefined ? (
-                        <span className="dash" aria-label="未参与">
+                        <span className="dash" aria-label={t('table.notParticipating')}>
                           —
                         </span>
                       ) : (
@@ -127,7 +131,7 @@ export default function ProjectTable({
       {project.activities.length === 0 ? (
         <div className="table-empty-note">
           <ReceiptText size={18} aria-hidden="true" />
-          活动会自动按参与人员分摊，未参与的人显示为“—”。
+          {t('table.footnote')}
         </div>
       ) : null}
     </div>
